@@ -1,8 +1,6 @@
 import { Fragment, useState } from 'react';
 import type { FormData } from '../../../../types';
-import { useAppDispatch, useAppSelector } from '../../../../hooks';
-import { postReviewAction } from '../../../../store/thunks/detailed-offer';
-import { selectDetailedOfferId, } from '../../../../store/slices/detailed-offer';
+import { useStores } from '../../../../store/store-context';
 
 const RATINGS = [
   { value: 5, title: 'perfect' },
@@ -18,8 +16,8 @@ const PasswordConstraints = {
 };
 
 function Form(): JSX.Element | null {
-  const dispatch = useAppDispatch();
-  const id = useAppSelector(selectDetailedOfferId) || '0';
+  const { detailedOfferStore } = useStores();
+  const id = detailedOfferStore.detailedOfferId || '0';
   const [isDisabled, setIsDisabled] = useState(false);
   const [formData, setFormData] = useState<FormData>({
     rating: '',
@@ -35,18 +33,19 @@ function Form(): JSX.Element | null {
     }));
   }
 
-  function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleFormSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const ratingNumber = Number(formData.rating);
     setIsDisabled(true);
-    dispatch(postReviewAction({ id, comment: formData.review, rating: ratingNumber })).unwrap().then(() => {
+    try {
+      await detailedOfferStore.postRiview(id, formData.review, ratingNumber);
       setFormData({
         rating: '',
         review: '',
       });
-    }).finally(() => {
+    } finally {
       setIsDisabled(false);
-    });
+    }
   }
 
   return (

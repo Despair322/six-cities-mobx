@@ -1,12 +1,12 @@
-import { useAppSelector } from '../../hooks';
-import { selectFavoritesCount } from '../../store/slices/favorites';
+import { observer } from 'mobx-react-lite';
+import { useStores } from '../../store/store-context';
 
-function FavoriteCount(): JSX.Element {
-  const count = useAppSelector(selectFavoritesCount);
+const FavoriteCount = observer((): JSX.Element => {
+  const { favoritesStore } = useStores();
 
   return (
-    <span className="header__favorite-count">{count}</span>
+    <span className="header__favorite-count">{favoritesStore.favoritesCount}</span>
   );
-}
+});
 
 export default FavoriteCount;

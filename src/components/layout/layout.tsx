@@ -6,19 +6,18 @@ import { getRouteKey } from '../../utils';
 import Footer from '../footer';
 import { ToastContainer } from 'react-toastify';
 import Spinner from '../spinner';
-import { selectFavoritesCount } from '../../store/slices/favorites';
-import { useAppSelector } from '../../hooks';
+import { useStores } from '../../store/store-context';
 
 function Layout(): JSX.Element {
   const location = useLocation();
-  const favoritesCount = useAppSelector(selectFavoritesCount);
+  const { favoritesStore } = useStores();
   const currentPath = location.pathname;
   const hasFooter = currentPath === AppRoute.Favorites;
   const hasHeaderNavigation = currentPath !== AppRoute.Login;
   const routeKey = getRouteKey(currentPath);
   const rawClass = PageClassesMap[routeKey];
   let pageModifiers = '';
-  if (currentPath === AppRoute.Favorites && favoritesCount === 0) {
+  if (currentPath === AppRoute.Favorites && favoritesStore.favoritesCount === 0) {
     pageModifiers = typeof rawClass === 'string' ? rawClass : '';
   } else if (currentPath !== AppRoute.Favorites && rawClass) {
     pageModifiers = typeof rawClass === 'string' ? rawClass : rawClass.join(' ');

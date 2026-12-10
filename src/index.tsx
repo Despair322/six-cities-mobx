@@ -1,19 +1,21 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { Provider } from 'react-redux';
 import App from './components/app';
-import { store } from './store';
 import { getToken } from './services';
-import { AuthorizationStatus } from './constants';
-import { checkAuthAction } from './store/thunks/user';
-import { requireAuthorization } from './store/slices/user';
 import { HashRouter } from 'react-router-dom';
+import { RootStore } from './store/root-store';
+import { StoreContext } from './store/store-context';
 
-const token = getToken();
-if (token) {
-  store.dispatch(checkAuthAction());
+
+const rootStore = new RootStore();
+
+if (getToken()) {
+  void rootStore.userStore.checkAuth().catch((error: unknown) => {
+    // eslint-disable-next-line no-console
+    console.error('Authentication check failed', error);
+  });
 } else {
-  store.dispatch(requireAuthorization(AuthorizationStatus.NoAuth));
+  rootStore.userStore.setUnauthenticated();
 }
 
 const root = ReactDOM.createRoot(
@@ -22,10 +24,10 @@ const root = ReactDOM.createRoot(
 
 root.render(
   <React.StrictMode>
-    <Provider store={store}>
+    <StoreContext.Provider value={rootStore}>
       <HashRouter>
         <App />
       </HashRouter>
-    </Provider>
+    </StoreContext.Provider>
   </React.StrictMode>
 );

@@ -1,25 +1,21 @@
 import { Link, useLocation } from 'react-router-dom';
-import { AppRoute, AuthorizationStatus } from '../../constants';
-import { useAppDispatch, useAppSelector } from '../../hooks';
-import { logoutAction } from '../../store/thunks/user';
-import { selectAuthorizationStatus, selectUserData } from '../../store/slices/user';
+import { AppRoute } from '../../constants';
 import FavoriteCount from './favorite-count';
+import { observer } from 'mobx-react-lite';
+import { useStores } from '../../store/store-context';
 
-function Navigation(): JSX.Element | null {
-  const authStatus = useAppSelector(selectAuthorizationStatus);
-  const user = useAppSelector(selectUserData);
-  const isAuth = authStatus === AuthorizationStatus.Auth;
-  const isUnknown = authStatus === AuthorizationStatus.Unknown;
-  const dispatch = useAppDispatch();
+const Navigation = observer((): JSX.Element | null => {
+  const { userStore } = useStores();
+  const { isAuth, isAuthUnknown, userData } = userStore;
   const location = useLocation();
   const handleSignOut = () => {
-    dispatch(logoutAction());
+    userStore.logout();
   };
   const signOutPath = location.pathname === AppRoute.Favorites
     ? AppRoute.Main
     : `${location.pathname}${location.search}${location.hash}`;
 
-  if (isUnknown) {
+  if (isAuthUnknown) {
     return null;
   }
   return (
@@ -28,12 +24,12 @@ function Navigation(): JSX.Element | null {
         <li className="header__nav-item user">
           <Link className="header__nav-link header__nav-link--profile" to={isAuth ? AppRoute.Favorites : `${AppRoute.Login}?redirect=${location.pathname}`}>
             <div className="header__avatar-wrapper user__avatar-wrapper"
-              style={user?.avatarUrl ? { backgroundImage: `url(${user.avatarUrl})` } : undefined}
+              style={userData?.avatarUrl ? { backgroundImage: `url(${userData.avatarUrl})` } : undefined}
             />
             {
               isAuth ?
                 <>
-                  <span className="header__user-name user__name">{user?.email}</span>
+                  <span className="header__user-name user__name">{userData?.email}</span>
                   <FavoriteCount />
                 </> :
                 <span className="header__login">Sign in</span>
@@ -51,6 +47,6 @@ function Navigation(): JSX.Element | null {
       </ul>
     </nav >
   );
-}
+});
 
 export default Navigation;

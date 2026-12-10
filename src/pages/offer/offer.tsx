@@ -12,41 +12,33 @@ import OfferHost from './components/offer-host';
 import { AppRoute, CardVariants, FavoriteButtonVariants, MapVariants, RatingVariants, RequestStatus } from '../../constants';
 import { capitalize, mapToPoint } from '../../utils';
 import { Navigate, useParams } from 'react-router-dom';
-import { useAppDispatch, useAppSelector } from '../../hooks';
-import { selectDetailedOffer, selectDetailedOfferLoadingStatus, selectNearbyOffers, selectNearbyOffersLoadingStatus, selectReviewsCount, selectTopTenRecentReviews } from '../../store/slices/detailed-offer';
-import { fetchNearbyOffersAction, fetchOfferAction, fetchReviewsAction } from '../../store/thunks/detailed-offer';
+import { useStores } from '../../store/store-context';
+import { observer } from 'mobx-react-lite';
 
-const MAX_NEARBY_OFFERS = 3;
 const MAX_IMAGES = 6;
 
-function Offer(): JSX.Element {
+const Offer = observer((): JSX.Element => {
   const { id } = useParams<{ id: string }>();
-  const dispatch = useAppDispatch();
-  const offerDescription = useAppSelector(selectDetailedOffer);
-  const offerStatus = useAppSelector(selectDetailedOfferLoadingStatus);
-  const allNearbyOffers = useAppSelector(selectNearbyOffers);
-  const nearbyOffers = useMemo(() => allNearbyOffers.slice(0, MAX_NEARBY_OFFERS), [allNearbyOffers]);
-  const nearbyOffersLoadingStatus = useAppSelector(selectNearbyOffersLoadingStatus);
-  const reviews = useAppSelector(selectTopTenRecentReviews);
-  const reviewsCount = useAppSelector(selectReviewsCount);
+  const { detailedOfferStore } = useStores();
+  const { detailedOffer, topTenResentReviews, reviewsCount, loadingStatus, closestNearbyOffers} = detailedOfferStore;
   const offerRef = useRef<HTMLElement | null>(null);
 
   const images = useMemo(() =>
-    offerDescription?.images ?? [], [offerDescription?.images]
+    detailedOffer?.images ?? [], [detailedOffer?.images]
   );
   const slicedImages = useMemo(() =>
     images.slice(0, MAX_IMAGES), [images]
   );
 
   const activePoint = useMemo(() => {
-    if (!offerDescription) {
+    if (!detailedOffer) {
       return null;
     }
-    return mapToPoint(offerDescription);
-  }, [offerDescription]);
+    return mapToPoint(detailedOffer);
+  }, [detailedOffer]);
 
   const nearPoints = useMemo(() =>
-    Array.isArray(nearbyOffers) ? nearbyOffers.map(mapToPoint) : [], [nearbyOffers]);
+    Array.isArray(closestNearbyOffers) ? closestNearbyOffers.map(mapToPoint) : [], [closestNearbyOffers]);
 
   const allPoints = useMemo(
     () => activePoint ? [...nearPoints, activePoint] : nearPoints,
@@ -56,16 +48,18 @@ function Offer(): JSX.Element {
   useEffect(() => {
     if (id) {
       let isActive = true;
-      const loadOfferData = async () => {
-        const result = await dispatch(fetchOfferAction(id));
-
-        if (isActive && fetchOfferAction.fulfilled.match(result)) {
-          dispatch(fetchReviewsAction(id));
-          dispatch(fetchNearbyOffersAction(id));
-        }
-      };
-
-      void loadOfferData();
+      void detailedOfferStore.fetchOffer(id)
+        .then(() => {
+          if (isActive) {
+            return Promise.allSettled([
+              detailedOfferStore.fetchNearbyOffers(id),
+              detailedOfferStore.fetchReviews(id),
+            ]);
+          }
+        })
+        .catch(() => {
+          // The store updates the offer loading status, which controls the error UI.
+        });
 
       offerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return () => {
@@ -73,20 +67,20 @@ function Offer(): JSX.Element {
       };
     }
     offerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [dispatch, id]);
+  }, [detailedOfferStore, id]);
 
-  if (offerStatus === RequestStatus.Failed) {
+  if (loadingStatus.detailedOffer === RequestStatus.Failed) {
     return <Navigate to={AppRoute.NotFound} replace />;
   }
 
-  if (offerStatus === RequestStatus.Idle || !offerDescription) {
+  if (loadingStatus.detailedOffer === RequestStatus.Idle || !detailedOffer) {
     return <Spinner label="Loading offer" />;
   }
 
-  const isBackgroundLoading = offerDescription.id !== id || offerStatus === RequestStatus.Loading;
+  const isBackgroundLoading = detailedOffer.id !== id || loadingStatus.detailedOffer === RequestStatus.Loading;
 
 
-  const { title, description, type, price, goods, host, isFavorite, isPremium, rating, bedrooms, maxAdults, city } = offerDescription;
+  const { title, description, type, price, goods, host, isFavorite, isPremium, rating, bedrooms, maxAdults, city } = detailedOffer;
 
   return (
     <Fragment>
@@ -140,20 +134,20 @@ function Offer(): JSX.Element {
               </div>
               {goods && goods.length > 0 && <Goods goods={goods} />}
               <OfferHost host={host} description={description} />
-              <Reviews reviews={reviews} reviewsCount={reviewsCount} />
+              <Reviews reviews={topTenResentReviews} reviewsCount={reviewsCount} />
             </div>
           </div>
           <Suspense fallback={<section className="offer__map map" />}>
-            <CitiesMap city={city} points={allPoints} variant={MapVariants.Offer} selectedPoint={offerDescription.id === id ? id : null} />
+            <CitiesMap city={city} points={allPoints} variant={MapVariants.Offer} selectedPoint={detailedOffer.id === id ? id : null} />
           </Suspense>
         </section>
         <div className="container">
           <section className="near-places places">
             <h2 className="near-places__title">Other places in the neighbourhood</h2>
             <div className="near-places__list places__list">
-              {(nearbyOffersLoadingStatus === RequestStatus.Idle || nearbyOffersLoadingStatus === RequestStatus.Loading) && <Spinner label="Loading nearby places" />}
-              {nearbyOffersLoadingStatus === RequestStatus.Failed && <p>Unable to load nearby places.</p>}
-              {nearbyOffersLoadingStatus === RequestStatus.Succeeded && nearbyOffers.map((offer) =>
+              {(loadingStatus.nearbyOffers === RequestStatus.Idle || loadingStatus.nearbyOffers === RequestStatus.Loading) && <Spinner label="Loading nearby places" />}
+              {loadingStatus.nearbyOffers === RequestStatus.Failed && <p>Unable to load nearby places.</p>}
+              {loadingStatus.nearbyOffers === RequestStatus.Succeeded && closestNearbyOffers.map((offer) =>
                 <Card key={offer.id} offer={offer} variant={CardVariants.Near} />)}
             </div>
           </section>
@@ -161,6 +155,6 @@ function Offer(): JSX.Element {
       </main>
     </Fragment>
   );
-}
+});
 
 export default Offer;

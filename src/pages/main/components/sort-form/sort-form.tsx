@@ -2,15 +2,14 @@ import classNames from 'classnames';
 import { memo, useEffect, useRef, useState } from 'react';
 import { SORT_OPTIONS } from '../../../../constants';
 import type { SortType } from '../../../../types';
-import { useAppDispatch, useAppSelector } from '../../../../hooks';
-import { selectSortType, setSortType } from '../../../../store/slices/catalog';
+import { useStores } from '../../../../store/store-context';
 
-function SortForm(): JSX.Element {
-  const activeSortType = useAppSelector(selectSortType);
-  const activeSortText = SORT_OPTIONS.find(({ value }) => value === activeSortType)?.title;
+const SortForm = ((): JSX.Element => {
+  const { catalogStore } = useStores();
+  const { sortType } = catalogStore;
+  const activeSortText = SORT_OPTIONS.find(({ value }) => value === sortType)?.title;
   const [isOpen, setIsOpen] = useState(false);
   const sortingTypeRef = useRef<HTMLSpanElement | null>(null);
-  const dispatch = useAppDispatch();
 
   const handleSortDropDownClick = () => {
     setIsOpen(true);
@@ -30,9 +29,9 @@ function SortForm(): JSX.Element {
   }, []);
 
 
-  const handleOptionClick = (sortType: SortType) => {
+  const handleOptionClick = (newSortType: SortType) => {
     setIsOpen(false);
-    dispatch(setSortType(sortType));
+    void catalogStore.setSortType(newSortType);
   };
 
   return (
@@ -47,7 +46,7 @@ function SortForm(): JSX.Element {
       <ul className={classNames('places__options places__options--custom', { 'places__options--opened': isOpen })}>
 
         {SORT_OPTIONS.map(({ value, title }) => (
-          <li key={value} className={classNames('places__option', { 'places__option--active': value === activeSortType })}
+          <li key={value} className={classNames('places__option', { 'places__option--active': value === sortType })}
             value={value} tabIndex={0}
             onClick={() => handleOptionClick(value)}
           >
@@ -58,7 +57,7 @@ function SortForm(): JSX.Element {
       </ul>
     </form>
   );
-}
+});
 
 const MemoizedSortForm = memo(SortForm);
 

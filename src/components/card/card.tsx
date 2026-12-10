@@ -4,7 +4,7 @@ import { AppRoute, CardVariants, FavoriteButtonVariants, RatingVariants } from '
 import type { CardProps } from './card.types';
 import Rating from '../rating/rating';
 import FavoriteisButton from '../favorite-button/favorite-button';
-import { memo } from 'react';
+import { observer } from 'mobx-react-lite';
 import { capitalize } from '../../utils';
 
 function Card({ offer, onMouseEnter, onMouseLeave, variant = CardVariants.Main }: CardProps): JSX.Element {
@@ -62,6 +62,6 @@ function Card({ offer, onMouseEnter, onMouseLeave, variant = CardVariants.Main }
   );
 }
 
-const MemoizedCard = memo(Card);
+const ObservedCard = observer(Card);
 
-export default MemoizedCard;
+export default ObservedCard;

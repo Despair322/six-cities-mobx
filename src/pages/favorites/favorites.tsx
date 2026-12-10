@@ -1,36 +1,35 @@
 import { Helmet } from 'react-helmet-async';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect } from 'react';
 import Card from '../../components/card';
 import { groupFavoritesByCity } from '../../utils';
 import { CardVariants, RequestStatus } from '../../constants';
-import { useAppDispatch, useAppSelector } from '../../hooks';
 import Spinner from '../../components/spinner/spinner';
-import { selectFavorites, selectFavoritesLoadingStatus } from '../../store/slices/favorites';
-import { fetchFavoritesAction } from '../../store/thunks/favorites';
 import LocationItem from './components/location-item';
 import classNames from 'classnames';
+import { useStores } from '../../store/store-context';
+import { observer } from 'mobx-react-lite';
 
-function Favorites(): JSX.Element {
-  const favoritesStatus = useAppSelector(selectFavoritesLoadingStatus);
-  const favorites = useAppSelector(selectFavorites);
-  const dispatch = useAppDispatch();
-
-  const [initialLoading, setInitialLoading] = useState(true);
+const Favorites = observer((): JSX.Element => {
+  const { favoritesStore } = useStores();
+  const { favorites, loadingStatus } = favoritesStore;
 
   const groupedFavorites = groupFavoritesByCity(favorites);
   const isEmpty = favorites.length === 0;
 
   useEffect(() => {
-    void dispatch(fetchFavoritesAction()).unwrap().finally(() => {
-      setInitialLoading(false);
+    void favoritesStore.fetchFavorites().catch(() => {
+      // The store records the failure status displayed below.
     });
-  }, [dispatch]);
+  }, [favoritesStore]);
 
-  if (initialLoading) {
+  if (
+    loadingStatus.favorites === RequestStatus.Idle ||
+    loadingStatus.favorites === RequestStatus.Loading
+  ) {
     return <Spinner label="Loading favorites" />;
   }
 
-  if (favoritesStatus === RequestStatus.Failed) {
+  if (loadingStatus.favorites === RequestStatus.Failed) {
     return <p>Unable to load favorites.</p>;
   }
   return (
@@ -70,6 +69,6 @@ function Favorites(): JSX.Element {
       </main >
     </Fragment >
   );
-}
+});
 
 export default Favorites;

@@ -1,5 +1,3 @@
-import {store} from '../store';
+import type { RootStore } from '../store/root-store';
 
-export type State = ReturnType<typeof store.getState>;
-
-export type AppDispatch = typeof store.dispatch;
+export type RootStoreInstance = RootStore;

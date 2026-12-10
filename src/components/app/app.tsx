@@ -4,27 +4,28 @@ import { AppRoute, AuthorizationStatus } from '../../constants';
 import ProtectedRoute from '../protected-route';
 import Layout from '../layout';
 import { HelmetProvider } from 'react-helmet-async';
-import { useAppDispatch, useAppSelector } from '../../hooks';
-import { selectAuthorizationStatus } from '../../store/slices/user';
-import { fetchFavoritesAction } from '../../store/thunks/favorites';
+import { observer } from 'mobx-react-lite';
+import { useStores } from '../../store/store-context';
+import { showErrorToast } from '../../services';
 const Main = lazy(() => import('../../pages/main/main'));
 const Favorites = lazy(() => import('../../pages/favorites/favorites'));
 const OfferPage = lazy(() => import('../../pages/offer/offer'));
 const NotFound = lazy(() => import('../../pages/not-found/not-found'));
 const Login = lazy(() => import('../../pages/login/login'));
 
-function App(): JSX.Element {
-
-  const dispatch = useAppDispatch();
+const App = observer((): JSX.Element => {
+  const { userStore, favoritesStore } = useStores();
+  const isAuth = userStore.isAuth;
   const [searchParams] = useSearchParams();
-  const authStatus = useAppSelector(selectAuthorizationStatus);
   const redirectPath = searchParams.get('redirect') || AppRoute.Main;
 
   useEffect(() => {
-    if (authStatus === AuthorizationStatus.Auth) {
-      dispatch(fetchFavoritesAction());
+    if (isAuth) {
+      void favoritesStore.fetchFavorites().catch(() => {
+        showErrorToast('Unable to load favorites. Please try again.');
+      });
     }
-  }, [authStatus, dispatch]);
+  }, [isAuth, favoritesStore]);
 
   return (
     <HelmetProvider>
@@ -37,7 +38,7 @@ function App(): JSX.Element {
           <Route
             path={AppRoute.Login}
             element={
-              <ProtectedRoute isNavigate={authStatus === AuthorizationStatus.Auth} navigateTo={redirectPath} >
+              <ProtectedRoute isNavigate={isAuth} navigateTo={redirectPath} >
                 <Login />
               </ProtectedRoute>
             }
@@ -49,7 +50,7 @@ function App(): JSX.Element {
           <Route
             path={AppRoute.Favorites}
             element={
-              <ProtectedRoute isNavigate={authStatus === AuthorizationStatus.NoAuth} navigateTo={`${AppRoute.Login}?redirect=${AppRoute.Favorites}`} >
+              <ProtectedRoute isNavigate={userStore.authorizationStatus === AuthorizationStatus.NoAuth} navigateTo={`${AppRoute.Login}?redirect=${AppRoute.Favorites}`} >
                 <Favorites />
               </ProtectedRoute>
             }
@@ -62,6 +63,6 @@ function App(): JSX.Element {
       </Routes>
     </HelmetProvider>
   );
-}
+});
 
 export default App;

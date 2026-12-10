@@ -84,7 +84,7 @@ test.describe('Favorites', () => {
       },
     });
 
-    await expect(app.getByText('Unable to load favorites.')).toBeVisible();
+    await expect(app.getByText('Unable to load favorites.', { exact: true })).toBeVisible();
   });
 
   test('selects a city from favorites and displays its offers on the main page', async ({ mount, page }) => {

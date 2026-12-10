@@ -1,9 +1,10 @@
-import { useAppSelector } from '../../hooks';
-import { selectActiveCity } from '../../store/slices/catalog';
+import { observer } from 'mobx-react-lite';
+import { useStores } from '../../store/store-context';
 import LocationItem from '../../pages/favorites/components/location-item/location-item';
 
-function LocationItemTestStory(): JSX.Element {
-  const activeCity = useAppSelector(selectActiveCity);
+const LocationItemTestStory = observer((): JSX.Element => {
+  const { catalogStore } = useStores();
+  const activeCity = catalogStore.city;
 
   return (
     <>
@@ -11,6 +12,6 @@ function LocationItemTestStory(): JSX.Element {
       <output aria-label="Active city">{activeCity}</output>
     </>
   );
-}
+});
 
 export default LocationItemTestStory;

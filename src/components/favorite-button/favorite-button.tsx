@@ -1,17 +1,17 @@
 import classNames from 'classnames';
 import { useMemo } from 'react';
-import { useAppDispatch, useAppSelector } from '../../hooks';
+import { observer } from 'mobx-react-lite';
 import { debounce } from '../../utils';
-import { postFavoriteAction } from '../../store/thunks/favorites';
-import { AppRoute, AuthorizationStatus, FavoriteButtonVariants } from '../../constants';
+import { AppRoute, FavoriteButtonVariants } from '../../constants';
 import type { FavoriteButtonProps } from './favorite-button.types';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { StatusCodes } from 'http-status-codes';
-import { selectAuthorizationStatus } from '../../store/slices/user';
+import { useStores } from '../../store/store-context';
+import { showErrorToast } from '../../services';
 
-function FavoriteButton({ isFavorite, id, variant }: FavoriteButtonProps): JSX.Element {
-  const isAuth = useAppSelector(selectAuthorizationStatus) === AuthorizationStatus.Auth;
-  const dispatch = useAppDispatch();
+const FavoriteButton = observer(({ isFavorite, id, variant }: FavoriteButtonProps): JSX.Element => {
+  const { userStore, favoritesStore } = useStores();
+  const { isAuth } = userStore;
   const navigate = useNavigate();
   const location = useLocation();
   const isCard = variant === FavoriteButtonVariants.Card;
@@ -23,14 +23,18 @@ function FavoriteButton({ isFavorite, id, variant }: FavoriteButtonProps): JSX.E
           { replace: true });
         return;
       }
-      dispatch(postFavoriteAction({ id, status: !isFavorite })).unwrap().catch((status: unknown) => {
-        if (status === StatusCodes.UNAUTHORIZED) {
-          navigate(`${AppRoute.Login}?redirect=${location.pathname}`,
-            { replace: true });
+
+      void favoritesStore.setFavoriteStatus(id, !isFavorite).catch((error: unknown) => {
+        if (error === StatusCodes.UNAUTHORIZED) {
+          navigate(`${AppRoute.Login}?redirect=${location.pathname}`, {
+            replace: true,
+          });
+        } else {
+          showErrorToast('Unable to update favorites. Please try again.');
         }
       });
     }, 300),
-    [dispatch, id, isFavorite, location, navigate, isAuth],
+    [id, isFavorite, location, navigate, isAuth, favoritesStore],
   );
 
   return (
@@ -57,6 +61,6 @@ function FavoriteButton({ isFavorite, id, variant }: FavoriteButtonProps): JSX.E
       <span className="visually-hidden" > {isAuth && isFavorite ? 'In bookmarks' : 'To bookmarks'} </span>
     </button>
   );
-}
+});
 
 export default FavoriteButton;

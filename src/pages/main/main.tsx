@@ -6,47 +6,31 @@ import CitiesMap from '../../components/cities-map';
 import SortForm from './components/sort-form';
 import Spinner from '../../components/spinner';
 import { MapVariants, RequestStatus } from '../../constants';
-import { mapToPoint,sortOffers } from '../../utils';
-import { useAppDispatch, useAppSelector } from '../../hooks';
+import { mapToPoint } from '../../utils';
 import type { CityName } from '../../types';
-import { selectActiveCity, selectOffers, selectOffersLoadingStatus, selectSortType, setActiveCity } from '../../store/slices/catalog';
-import { fetchOffersAction } from '../../store/thunks/catalog';
 import classNames from 'classnames';
+import { observer } from 'mobx-react-lite';
+import { useStores } from '../../store/store-context';
 
-function Main(): JSX.Element {
-  const offers = useAppSelector(selectOffers);
-  const offersStatus = useAppSelector(selectOffersLoadingStatus);
-  const activeCity = useAppSelector(selectActiveCity);
-  const activeSortType = useAppSelector(selectSortType);
-  const dispatch = useAppDispatch();
+const Main = observer((): JSX.Element => {
+  const { catalogStore } = useStores();
+  const { loadingStatus, isOffersLoaded, city, sortedOffers, hasCityOffers } = catalogStore;
 
   const [activeOfferId, setActiveOfferId] = useState<string | null>(null);
 
   const placesRef = useRef<HTMLElement | null>(null);
-  const previousCityRef = useRef(activeCity);
-
-  const isLoaded = offersStatus === RequestStatus.Succeeded;
-
-  const cityOffers = useMemo(
-    () => offers.filter((offer) => offer.city.name === activeCity),
-    [offers, activeCity]
-  );
-
-  const sortedOffers = useMemo(
-    () => sortOffers(cityOffers, activeSortType),
-    [cityOffers, activeSortType]
-  );
+  const previousCityRef = useRef(city);
 
   const sortedPoints = useMemo(
-    () => mapToPoint(cityOffers),
-    [cityOffers]
+    () => mapToPoint(sortedOffers),
+    [sortedOffers]
   );
 
   const currentCityInfo = useMemo(() =>
-    cityOffers[0]?.city ?? {
-      name: activeCity,
+    sortedOffers[0]?.city ?? {
+      name: city,
       location: { latitude: 48.85661, longitude: 2.351499, zoom: 13 }
-    }, [cityOffers, activeCity]);
+    }, [sortedOffers, city]);
 
   const handleOfferMouseEnter = useCallback((id: string | null) => {
     setActiveOfferId(id);
@@ -56,39 +40,39 @@ function Main(): JSX.Element {
     setActiveOfferId(null);
   }, []);
 
-  const handleCityClick = useCallback((city: CityName) => {
-    dispatch(setActiveCity(city));
-  }, [dispatch]);
+  const handleCityClick = useCallback((newCity: CityName) => {
+    catalogStore.setActiveCity(newCity);
+  }, [catalogStore]);
 
   useEffect(() => {
-    dispatch(fetchOffersAction());
-  }, [dispatch]);
+    void catalogStore.fetchOffers();
+  }, [catalogStore]);
 
   useEffect(() => {
-    if (previousCityRef.current !== activeCity) {
+    if (previousCityRef.current !== city) {
       placesRef.current?.scrollTo({
         top: 0,
         behavior: 'smooth',
       });
-      previousCityRef.current = activeCity;
+      previousCityRef.current = city;
     }
-  }, [activeCity]);
+  }, [city]);
 
   return (
     <Fragment>
       <Helmet>
         <title>6 Cities</title>
       </Helmet>
-      <main className={classNames('page__main', 'page__main--index', { 'page__main--index-empty': !cityOffers.length && isLoaded })}>
+      <main className={classNames('page__main', 'page__main--index', { 'page__main--index-empty': !hasCityOffers && isOffersLoaded })}>
         <h1 className="visually-hidden">Cities</h1>
         <div className="tabs">
           <section className="locations container">
-            <LocationsList activeCity={activeCity} onClick={handleCityClick} />
+            <LocationsList activeCity={city} onClick={handleCityClick} />
           </section>
         </div>
         <div className="cities">
-          <div className={classNames('cities__places-container', { 'cities__places-container--empty': !cityOffers.length }, 'container')}>
-            {isLoaded && !cityOffers.length ? (
+          <div className={classNames('cities__places-container', { 'cities__places-container--empty': !hasCityOffers }, 'container')}>
+            {isOffersLoaded && !hasCityOffers ? (
               <section className="cities__no-places">
                 <div className="cities__status-wrapper tabs__content">
                   <b className="cities__status">No places to stay available</b>
@@ -98,11 +82,11 @@ function Main(): JSX.Element {
             ) : (
               <section ref={placesRef} className="cities__places places">
                 <h2 className="visually-hidden">Places</h2>
-                {(offersStatus === RequestStatus.Idle || offersStatus === RequestStatus.Loading) && <Spinner label="Loading offers" />}
-                {offersStatus === RequestStatus.Failed && <p>Unable to load offers.</p>}
-                {isLoaded && (
+                {(loadingStatus.offers === RequestStatus.Idle || loadingStatus.offers === RequestStatus.Loading) && <Spinner label="Loading offers" />}
+                {loadingStatus.offers === RequestStatus.Failed && <p>Unable to load offers.</p>}
+                {isOffersLoaded && (
                   <>
-                    <b className="places__found">{cityOffers.length ? cityOffers.length : 'No'} place{cityOffers.length > 1 ? 's' : ''} to stay in {activeCity}</b>
+                    <b className="places__found">{hasCityOffers ? `${sortedOffers.length} place${sortedOffers.length > 1 ? 's' : ''} to stay in ${city}` : 'No places to stay available'}</b>
                     <SortForm />
                     <PlacesList offers={sortedOffers} onMouseEnter={handleOfferMouseEnter} onMouseLeave={handleOfferMouseLeave} />
                   </>
@@ -111,7 +95,7 @@ function Main(): JSX.Element {
             )}
 
             <div className="cities__right-section">
-              {cityOffers.length > 0 && (
+              {hasCityOffers && (
                 <Suspense fallback={<section className="cities__map map" />}>
                   <CitiesMap
                     city={currentCityInfo}
@@ -127,6 +111,6 @@ function Main(): JSX.Element {
       </main >
     </Fragment >
   );
-}
+});
 
 export default Main;
